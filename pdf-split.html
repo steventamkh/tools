@@ -102,7 +102,7 @@
   .list .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .list .fn { flex: 1; min-width: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .85rem; word-break: break-all; }
   .list .pp { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .85rem; }
-  .list .dl { padding: 5px 10px; font-size: .8rem; background: var(--chip); color: var(--ink); font-weight: 500; }
+  .list .dl, .list .vw { padding: 5px 10px; font-size: .8rem; background: var(--chip); color: var(--ink); font-weight: 500; }
   .list .more { padding: 9px 12px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); }
   .list-wrap { max-height: 360px; overflow-y: auto; }
   .thumbs {
@@ -378,10 +378,14 @@ function renderList(cfg) {
     const pages = c[0] === c[1] ? `p. ${c[0]}` : `pp. ${c[0]}–${c[1]}`;
     return `<div class="item"><span class="sw" style="background:var(${i % 2 ? '--alt' : '--accent'})"></span>` +
       `<span class="fn">${esc(fileName(i, cfg))}</span><span class="pp">${pages}</span>` +
-      `<button class="dl" data-i="${i}">Download</button></div>`;
+      `<button class="vw" data-i="${i}" title="Open this file in the PDF Reader (new tab)">View</button><button class="dl" data-i="${i}">Download</button></div>`;
   }).join('');
   box.innerHTML = `<div class="list-wrap">${rows}</div>` + (ch.length > LIMIT ? `<div class="more">…and ${ch.length - LIMIT} more (all included in the zip)</div>` : '');
   box.querySelectorAll('.dl').forEach(b => b.onclick = () => saveOne(+b.dataset.i));
+  box.querySelectorAll('.vw').forEach(b => b.onclick = () => PdfHandoff.send('pdf-reader.html', async () => {
+    const i = +b.dataset.i, src = await PDFLib.PDFDocument.load(state.bytes, { ignoreEncryption: true });
+    return { name: fileName(i, nameCfg()), bytes: await build(state.chunks[i], src), pages: '' };
+  }));
 }
 
 /* ---------- thumbnails ---------- */
@@ -491,6 +495,99 @@ $('btnZip').onclick = async () => {
     busy(false); setTimeout(() => progress(null), 600);
   }
 };
+
+/* ---------- PDF handoff between tools (IndexedDB on this site; the file never leaves the browser) ---------- */
+const PdfHandoff = (() => {
+  const DB = 'pdfToolsHandoff', STORE = 'files', TTL = 24 * 3600 * 1000;
+  const db = () => new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  async function run(mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction(STORE, mode), req = fn(t.objectStore(STORE));
+      t.oncomplete = () => { d.close(); res(req && req.result); };
+      t.onerror = t.onabort = () => { d.close(); rej(t.error); };
+    });
+  }
+  function cleanup() {
+    run('readwrite', s => {
+      const c = s.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (!cur) return; if (!cur.value || Date.now() - cur.value.t > TTL) cur.delete(); cur.continue(); };
+    }).catch(() => {});
+  }
+  // Open `url` in a new tab and hand it the PDF. `make` may be async: it returns { name, bytes, pages }.
+  async function send(url, make) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const w = window.open('', '_blank');           // opened now, so pop-up blockers allow it
+    if (w) { try { w.document.title = 'Opening…'; w.document.body.style.cssText = 'font:16px system-ui;padding:30px;color:#5d6b7a'; w.document.body.textContent = 'Opening…'; } catch (e) {} }
+    try {
+      const rec = await make();
+      if (!rec) { if (w) w.close(); return; }
+      await run('readwrite', s => s.put({ ...rec, t: Date.now() }, id));
+      const target = url + (url.includes('?') ? '&' : '?') + 'handoff=' + id;
+      if (w) w.location.href = target; else location.href = target;
+    } catch (e) {
+      if (w) w.close();
+      alert('Could not pass the PDF on: ' + (e.message || e));
+    }
+  }
+  // Call once on page load. Resolves to { name, bytes, pages, from } or null.
+  async function receive() {
+    const params = new URLSearchParams(location.search), id = params.get('handoff');
+    if (!id) return null;
+    params.delete('handoff');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+    try {
+      const rec = await run('readonly', s => s.get(id));
+      run('readwrite', s => s.delete(id)).catch(() => {});
+      cleanup();
+      return rec || null;
+    } catch (e) { return null; }
+  }
+  const asFile = rec => new File([rec.bytes], rec.name || 'document.pdf', { type: 'application/pdf' });
+  // "Open in PDF Reader" button shown after a tool has made a PDF
+  function offer(afterEl, bytes, name) {
+    let box = afterEl.parentNode.querySelector('.handoff-offer');
+    if (!box) {
+      box = document.createElement('div'); box.className = 'handoff-offer';
+      box.style.cssText = 'margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      afterEl.insertAdjacentElement('afterend', box);
+    }
+    box.innerHTML = '';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;gap:6px';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="2.6"/><path d="m13 16 2 2"/></svg>';
+    b.appendChild(document.createTextNode('Open in PDF Reader'));
+    b.title = 'Check ' + name + ' in the PDF Reader (new tab)';
+    b.onclick = () => send('pdf-reader.html', () => ({ name, bytes, pages: '', from: document.title }));
+    box.appendChild(b);
+  }
+  function clearOffer(scope) { const b = (scope || document).querySelector('.handoff-offer'); if (b) b.remove(); }
+  // "1, 3, 5-8", "10-", "8-5", "2 to 4", Chinese commas → [1, 3, 5, 6, 7, 8, …] (pages outside 1..total dropped)
+  function pageList(text, total) {
+    const out = [];
+    for (let part of String(text || '').replace(/[，、；;]/g, ',').replace(/\s*(?:to|–|—|~|至)\s*/gi, '-').split(/[,\s]+/)) {
+      if (!part) continue;
+      const m = part.match(/^(\d*)-(\d*)$/);
+      let a, b;
+      if (m) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; } else if (/^\d+$/.test(part)) a = b = +part; else continue;
+      const step = a <= b ? 1 : -1;
+      for (let p = a; step > 0 ? p <= b : p >= b; p += step) if (p >= 1 && p <= total) out.push(p);
+    }
+    return out;
+  }
+  return { send, receive, asFile, offer, clearOffer, pageList };
+})();
+
+PdfHandoff.receive().then(async rec => {
+  if (!rec) return;
+  await load(PdfHandoff.asFile(rec));
+  if (rec.pages) setStatus('Opened from the PDF Reader. Split always uses the whole PDF.');
+});
 </script>
 </body>
 </html>

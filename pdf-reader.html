@@ -223,6 +223,34 @@
   }
   #toast.show { opacity: 1; }
 
+  /* ---------- page selection + tools menu ---------- */
+  .selbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
+  .selbar button { padding: 4px 10px; font-size: .78rem; border-radius: 7px; }
+  .selbar #selInfo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .th .tc { position: relative; }
+  .th.sel .tc::before { content: ''; position: absolute; inset: 0; background: rgba(10,108,189,.16); z-index: 1; }
+  .th.sel .tc::after { content: '✓'; position: absolute; top: 5px; right: 5px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .th.sel .tc { outline-color: var(--accent); }
+  body.selecting .th .tc::after { content: ''; position: absolute; top: 5px; right: 5px; z-index: 2; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #9aa7b4; background: rgba(255,255,255,.85); }
+  body.selecting .th.sel .tc::after { content: '✓'; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  #toolsMenu { width: 340px; }
+  .fld { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; }
+  .fld input { flex: 1; min-width: 0; font: inherit; font-weight: 400; font-size: .92rem; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  .fld input.bad { border-color: var(--err); outline-color: var(--err); }
+  .rowbtns.small { margin-top: 8px; }
+  .rowbtns.small button { padding: 5px 10px; font-size: .8rem; }
+  .hint { font-size: .78rem; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  #spErr { font-size: .8rem; color: var(--err); margin-top: 6px; }
+  #spErr:empty { display: none; }
+  .tlist { display: flex; flex-direction: column; gap: 6px; }
+  .tool { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--bg); color: var(--ink); border: 1px solid var(--line); padding: 10px 12px; font-weight: 400; }
+  .tool:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+  .tool .ti { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none; color: #fff; }
+  .tool b { display: block; font-size: .92rem; }
+  .tool small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+  .alltools { display: block; margin-top: 12px; font-size: .86rem; color: var(--accent); text-decoration: none; font-weight: 600; }
+  .alltools:hover { text-decoration: underline; }
+
   /* ---------- presentation ---------- */
   body.present .bar, body.present #side { display: none !important; }
   body.present #app { grid-template-rows: 1fr; }
@@ -285,6 +313,10 @@
     <div class="sep needs-doc"></div>
     <div class="grp needs-doc">
       <button class="ib" id="btnSearch" title="Search (Ctrl+F)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <button class="tb" id="btnTools" title="Open this PDF in another tool">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>
+        <span class="wide">Open in…</span>
+      </button>
       <button class="tb" id="btnView" title="View options">
         <svg viewBox="0 0 24 24"><rect x="3" y="5" width="7.5" height="14" rx="1"/><rect x="13.5" y="5" width="7.5" height="14" rx="1"/></svg>
         <span class="mid-hide">View</span>
@@ -300,6 +332,39 @@
       <button class="ib" id="qPrev" title="Previous match (Shift+Enter)"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
       <button class="ib" id="qNext" title="Next match (Enter)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       <button class="ib" id="qClose" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+
+    <!-- tools menu -->
+    <div class="pop" id="toolsMenu">
+      <h3>Pages to send</h3>
+      <label class="fld">Pages <input id="sendPages" type="text" placeholder="All pages" autocomplete="off" spellcheck="false"></label>
+      <div class="rowbtns small">
+        <button class="ghost" id="spCur">This page</button>
+        <button class="ghost" id="spSel">Selected (0)</button>
+        <button class="ghost" id="spAll">All pages</button>
+      </div>
+      <div id="spErr"></div>
+      <div class="hint">e.g. <b>1, 3, 5-8</b>. To pick pages on the thumbnails: Ctrl/⌘-click or Shift-click, or tap <b>Select</b> above them.</div>
+      <h3>Open in (new tab)</h3>
+      <div class="tlist">
+        <button class="tool" data-href="pdf-extract-pages.html" data-pages="1">
+          <span class="ti" style="background:#2e7d32"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+          <span><b>Extract pages</b><small id="hExtract">Pick pages to keep or remove</small></span>
+        </button>
+        <button class="tool" data-href="pdf-organize-pages.html" data-pages="1">
+          <span class="ti" style="background:#6a4fc7"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1.2"/><rect x="14" y="3" width="7" height="8" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 17.5h7M18 14.5l3 3-3 3"/></svg></span>
+          <span><b>Organize pages</b><small id="hOrganize">Reorder, rotate, delete, add blank pages</small></span>
+        </button>
+        <button class="tool" data-href="pdf-merge.html" data-pages="1">
+          <span class="ti" style="background:#0a6cbd"><svg viewBox="0 0 24 24"><path d="M6 3v6a6 6 0 0 0 6 6 6 6 0 0 1 6 6"/><path d="M18 3v6a6 6 0 0 1-3 5.2"/><path d="M3 6l3-3 3 3M15 6l3-3 3 3"/></svg></span>
+          <span><b>Merge PDFs</b><small id="hMerge">Then add other PDFs to join with it</small></span>
+        </button>
+        <button class="tool" data-href="pdf-split.html">
+          <span class="ti" style="background:#c2571a"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.2"/><rect x="14" y="3" width="7" height="9" rx="1.2"/><path d="M6.5 15v3M17.5 15v3M6.5 18h11M12 18v3"/></svg></span>
+          <span><b>Split PDF</b><small>Cut the whole PDF into equal parts</small></span>
+        </button>
+      </div>
+      <a class="alltools" href="./" target="_blank">All tools →</a>
     </div>
 
     <!-- view menu -->
@@ -360,7 +425,7 @@
         <button data-tab="outline">Bookmarks</button>
         <button data-tab="results">Results</button>
       </div>
-      <div class="panel on" id="pThumbs"><div id="thumbs"></div></div>
+      <div class="panel on" id="pThumbs"><div class="selbar"><button class="ghost" id="selMode" title="Tap thumbnails to pick pages">Select</button><span id="selInfo"></span><button class="ghost" id="selClear" hidden>Clear</button></div><div id="thumbs"></div></div>
       <div class="panel" id="pOutline"><div id="outline"></div></div>
       <div class="panel" id="pResults"><div id="results"><div class="empty-note">Search the document with the 🔍 button or Ctrl+F. Matches are listed here.</div></div></div>
     </aside>
@@ -510,6 +575,7 @@ async function openBytes(bytes, name, sig = '') {
   io && io.disconnect(); tio && tio.disconnect();
   pagesEl.replaceChildren(); thumbsEl.replaceChildren();
   Object.assign(S, { pdf, bytes, name, n: pdf.numPages, rotation: 0, cur: 1, matches: [], mi: -1, q: '' });
+  S.sel = new Set(); selAnchor = null; $('#sendPages').value = ''; document.body.classList.remove('selecting');
   S.key = name + '|' + sig + '|' + pdf.numPages;
   textCache.clear(); indexCache.clear();
   S.pages = proxies.map((proxy, i) => makePage(proxy, i + 1));
@@ -519,7 +585,7 @@ async function openBytes(bytes, name, sig = '') {
   document.body.classList.add('has-doc'); document.body.classList.remove('loading');
   $('#q').value = ''; $('#qCount').textContent = ''; renderResults();
 
-  buildThumbs();
+  buildThumbs(); updateSelUI();
   loadOutline();
   layout(lastPos(S.key) || 1);
   viewer.focus({ preventScroll: true });
@@ -882,7 +948,12 @@ function buildThumbs() {
     b.className = 'th'; b.dataset.num = p.num; b.title = 'Page ' + p.num;
     const [w, h] = pageDims(p);
     b.innerHTML = '<div class="tc" style="height:' + Math.round(120 * h / w) + 'px"></div><span>' + p.num + '</span>';
-    b.onclick = () => { goToPage(p.num); if (window.innerWidth <= 760) closeSideMobile(); };
+    b.onclick = e => {
+      if (e.ctrlKey || e.metaKey || document.body.classList.contains('selecting')) { toggleSel(p.num); selAnchor = p.num; return; }
+      if (e.shiftKey) { selectRange(selAnchor || S.cur, p.num); return; }
+      selAnchor = p.num;
+      goToPage(p.num); if (window.innerWidth <= 760) closeSideMobile();
+    };
     p.thumb = b; p.thumbKey = null;
     frag.appendChild(b);
   }
@@ -1055,14 +1126,17 @@ viewer.addEventListener('touchend', e => {
 });
 
 /* ---------------- view menu ---------------- */
-function closePops() { $('#viewMenu').classList.remove('open'); $('#btnView').classList.remove('on'); }
+function closePops() {
+  $('#viewMenu').classList.remove('open'); $('#btnView').classList.remove('on');
+  $('#toolsMenu').classList.remove('open'); $('#btnTools').classList.remove('on');
+}
 $('#btnView').onclick = e => {
   e.stopPropagation();
   const open = !$('#viewMenu').classList.contains('open');
   closePops(); if (open) { $('#viewMenu').classList.add('open'); $('#btnView').classList.add('on'); }
 };
 document.addEventListener('click', e => {
-  if (!e.target.closest('#viewMenu') && !e.target.closest('#btnView')) closePops();
+  if (!e.target.closest('#viewMenu') && !e.target.closest('#btnView') && !e.target.closest('#toolsMenu') && !e.target.closest('#btnTools')) closePops();
   if (window.innerWidth <= 760 && document.body.classList.contains('side-open') && !e.target.closest('#side') && !e.target.closest('#btnSide')) closeSideMobile();
 });
 document.querySelectorAll('.lay').forEach(b => b.onclick = () => {
@@ -1364,7 +1438,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'F3') { e.preventDefault(); if (!S.searchOpen) openSearch(); else nextMatch(e.shiftKey ? -1 : 1); return; }
   if (e.key === 'Escape') {
     if (saved) { exitPresent(); return; }
-    if ($('#viewMenu').classList.contains('open')) { closePops(); return; }
+    if ($('#viewMenu').classList.contains('open') || $('#toolsMenu').classList.contains('open')) { closePops(); return; }
+    if (document.body.classList.contains('selecting')) { setSelecting(false); return; }
     if (S.searchOpen) { closeSearch(); return; }
   }
   if (isTyping(e) || mod || e.altKey) return;
@@ -1387,8 +1462,169 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ---------- PDF handoff between tools (IndexedDB on this site; the file never leaves the browser) ---------- */
+const PdfHandoff = (() => {
+  const DB = 'pdfToolsHandoff', STORE = 'files', TTL = 24 * 3600 * 1000;
+  const db = () => new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  async function run(mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction(STORE, mode), req = fn(t.objectStore(STORE));
+      t.oncomplete = () => { d.close(); res(req && req.result); };
+      t.onerror = t.onabort = () => { d.close(); rej(t.error); };
+    });
+  }
+  function cleanup() {
+    run('readwrite', s => {
+      const c = s.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (!cur) return; if (!cur.value || Date.now() - cur.value.t > TTL) cur.delete(); cur.continue(); };
+    }).catch(() => {});
+  }
+  // Open `url` in a new tab and hand it the PDF. `make` may be async: it returns { name, bytes, pages }.
+  async function send(url, make) {
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const w = window.open('', '_blank');           // opened now, so pop-up blockers allow it
+    if (w) { try { w.document.title = 'Opening…'; w.document.body.style.cssText = 'font:16px system-ui;padding:30px;color:#5d6b7a'; w.document.body.textContent = 'Opening…'; } catch (e) {} }
+    try {
+      const rec = await make();
+      if (!rec) { if (w) w.close(); return; }
+      await run('readwrite', s => s.put({ ...rec, t: Date.now() }, id));
+      const target = url + (url.includes('?') ? '&' : '?') + 'handoff=' + id;
+      if (w) w.location.href = target; else location.href = target;
+    } catch (e) {
+      if (w) w.close();
+      alert('Could not pass the PDF on: ' + (e.message || e));
+    }
+  }
+  // Call once on page load. Resolves to { name, bytes, pages, from } or null.
+  async function receive() {
+    const params = new URLSearchParams(location.search), id = params.get('handoff');
+    if (!id) return null;
+    params.delete('handoff');
+    history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+    try {
+      const rec = await run('readonly', s => s.get(id));
+      run('readwrite', s => s.delete(id)).catch(() => {});
+      cleanup();
+      return rec || null;
+    } catch (e) { return null; }
+  }
+  const asFile = rec => new File([rec.bytes], rec.name || 'document.pdf', { type: 'application/pdf' });
+  // "Open in PDF Reader" button shown after a tool has made a PDF
+  function offer(afterEl, bytes, name) {
+    let box = afterEl.parentNode.querySelector('.handoff-offer');
+    if (!box) {
+      box = document.createElement('div'); box.className = 'handoff-offer';
+      box.style.cssText = 'margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      afterEl.insertAdjacentElement('afterend', box);
+    }
+    box.innerHTML = '';
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'background:var(--accent-soft);color:var(--accent);display:inline-flex;align-items:center;gap:6px';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="11" cy="14" r="2.6"/><path d="m13 16 2 2"/></svg>';
+    b.appendChild(document.createTextNode('Open in PDF Reader'));
+    b.title = 'Check ' + name + ' in the PDF Reader (new tab)';
+    b.onclick = () => send('pdf-reader.html', () => ({ name, bytes, pages: '', from: document.title }));
+    box.appendChild(b);
+  }
+  function clearOffer(scope) { const b = (scope || document).querySelector('.handoff-offer'); if (b) b.remove(); }
+  // "1, 3, 5-8", "10-", "8-5", "2 to 4", Chinese commas → [1, 3, 5, 6, 7, 8, …] (pages outside 1..total dropped)
+  function pageList(text, total) {
+    const out = [];
+    for (let part of String(text || '').replace(/[，、；;]/g, ',').replace(/\s*(?:to|–|—|~|至)\s*/gi, '-').split(/[,\s]+/)) {
+      if (!part) continue;
+      const m = part.match(/^(\d*)-(\d*)$/);
+      let a, b;
+      if (m) { a = m[1] ? +m[1] : 1; b = m[2] ? +m[2] : total; } else if (/^\d+$/.test(part)) a = b = +part; else continue;
+      const step = a <= b ? 1 : -1;
+      for (let p = a; step > 0 ? p <= b : p >= b; p += step) if (p >= 1 && p <= total) out.push(p);
+    }
+    return out;
+  }
+  return { send, receive, asFile, offer, clearOffer, pageList };
+})();
+
+/* ---------------- page selection ---------------- */
+S.sel = new Set();
+let selAnchor = null;
+function toggleSel(n) { S.sel.has(n) ? S.sel.delete(n) : S.sel.add(n); updateSelUI(true); }
+function selectRange(a, b) {
+  const [x, y] = [Math.min(a, b), Math.max(a, b)];
+  for (let i = x; i <= y; i++) S.sel.add(i);
+  updateSelUI(true);
+}
+function setSelecting(on) {
+  document.body.classList.toggle('selecting', on);
+  $('#selMode').textContent = on ? 'Done' : 'Select';
+  $('#selMode').className = on ? '' : 'ghost';
+  updateSelUI();
+}
+$('#selMode').onclick = () => setSelecting(!document.body.classList.contains('selecting'));
+$('#selClear').onclick = () => { S.sel.clear(); updateSelUI(true); };
+// [1,2,3,5,9,8] → "1-3, 5, 9, 8" (keeps the order the pages were given in)
+function toRanges(list) {
+  const out = [];
+  for (let i = 0; i < list.length;) {
+    let j = i;
+    while (j + 1 < list.length && list[j + 1] === list[j] + 1) j++;
+    out.push(j > i ? list[i] + '-' + list[j] : String(list[i]));
+    i = j + 1;
+  }
+  return out.join(', ');
+}
+function updateSelUI(changed) {
+  const n = S.sel.size;
+  for (const t of thumbsEl.children) t.classList.toggle('sel', S.sel.has(+t.dataset.num));
+  $('#selInfo').textContent = n ? n + ' selected' : document.body.classList.contains('selecting') ? 'Tap pages to pick them' : '';
+  $('#selClear').hidden = !n;
+  $('#spSel').textContent = 'Selected (' + n + ')';
+  $('#spSel').disabled = !n;
+  if (changed) { $('#sendPages').value = n ? toRanges([...S.sel].sort((a, b) => a - b)) : ''; checkSendPages(); }
+}
+
+/* ---------------- open in another tool ---------------- */
+$('#btnTools').onclick = e => {
+  e.stopPropagation();
+  const open = !$('#toolsMenu').classList.contains('open');
+  closePops();
+  if (open) { $('#toolsMenu').classList.add('open'); $('#btnTools').classList.add('on'); checkSendPages(); }
+};
+$('#spCur').onclick = () => { $('#sendPages').value = String(S.cur); checkSendPages(); };
+$('#spSel').onclick = () => { $('#sendPages').value = toRanges([...S.sel].sort((a, b) => a - b)); checkSendPages(); };
+$('#spAll').onclick = () => { $('#sendPages').value = ''; checkSendPages(); };
+$('#sendPages').addEventListener('input', () => checkSendPages());
+function sendPages() {
+  const t = $('#sendPages').value.trim();
+  if (!t) return { text: '', list: null };
+  const list = PdfHandoff.pageList(t, S.n);
+  return { text: list.length ? toRanges(list) : '', list, bad: !list.length };
+}
+function checkSendPages() {
+  const sp = sendPages(), n = sp.list ? sp.list.length : S.n;
+  $('#sendPages').classList.toggle('bad', !!sp.bad);
+  $('#spErr').textContent = sp.bad ? 'No pages between 1 and ' + S.n + ' in that list.' : '';
+  const what = sp.list ? (n === 1 ? 'page ' + sp.text : n + ' pages (' + sp.text + ')') : 'all ' + S.n + ' pages';
+  $('#hExtract').textContent = sp.list ? 'With ' + what + ' ticked' : 'Pick pages to keep or remove';
+  $('#hOrganize').textContent = sp.list ? 'With ' + what + ' selected' : 'Reorder, rotate, delete, add blank pages';
+  $('#hMerge').textContent = 'Using ' + what + '; then add other PDFs';
+  document.querySelectorAll('.tool[data-pages]').forEach(b => b.disabled = !!sp.bad);
+}
+document.querySelectorAll('.tool').forEach(b => b.onclick = () => {
+  if (!S.bytes) return;
+  const sp = sendPages();
+  if (sp.bad && b.dataset.pages) return;
+  closePops();
+  PdfHandoff.send(b.dataset.href, () => ({ name: S.name, bytes: S.bytes, pages: b.dataset.pages ? sp.text : '', from: 'reader' }));
+});
+
 /* ---------------- start ---------------- */
 loadPrefs(); syncControls();
+PdfHandoff.receive().then(rec => { if (rec && rec.bytes) openBytes(new Uint8Array(rec.bytes), rec.name || 'document.pdf', 'handoff'); });
 window.PDFReader = { openBytes, state: S, goToPage, setZoom }; // used by other tools later
 </script>
 </body>
