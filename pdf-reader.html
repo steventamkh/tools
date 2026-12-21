@@ -248,6 +248,10 @@
   .tool .ti { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex: none; color: #fff; }
   .tool b { display: block; font-size: .92rem; }
   .tool small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+  .tool.sm { padding: 7px 10px; gap: 10px; }
+  .tool.sm .ti { width: 28px; height: 28px; border-radius: 8px; }
+  .tool.sm .ti svg { width: 17px; height: 17px; }
+  .tool.sm b { font-size: .88rem; }
   .alltools { display: block; margin-top: 12px; font-size: .86rem; color: var(--accent); text-decoration: none; font-weight: 600; }
   .alltools:hover { text-decoration: underline; }
 
@@ -345,7 +349,7 @@
       </div>
       <div id="spErr"></div>
       <div class="hint">e.g. <b>1, 3, 5-8</b>. To pick pages on the thumbnails: Ctrl/⌘-click or Shift-click, or tap <b>Select</b> above them.</div>
-      <h3>Open in (new tab)</h3>
+      <h3>Page tools (new tab)</h3>
       <div class="tlist">
         <button class="tool" data-href="pdf-extract-pages.html" data-pages="1">
           <span class="ti" style="background:#2e7d32"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
@@ -362,6 +366,36 @@
         <button class="tool" data-href="pdf-split.html">
           <span class="ti" style="background:#c2571a"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.2"/><rect x="14" y="3" width="7" height="9" rx="1.2"/><path d="M6.5 15v3M17.5 15v3M6.5 18h11M12 18v3"/></svg></span>
           <span><b>Split PDF</b><small>Cut the whole PDF into equal parts</small></span>
+        </button>
+      </div>
+      <h3>Fix &amp; clean (whole PDF)</h3>
+      <div class="tlist">
+        <button class="tool sm" data-href="pdf-crop-header-footer.html">
+          <span class="ti" style="background:#8250df"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg></span>
+          <span><b>Crop header &amp; footer</b><small>Trim strips from the top and bottom</small></span>
+        </button>
+        <button class="tool sm" data-href="pdf-watermark-remover.html">
+          <span class="ti" style="background:#bc4c00"><svg viewBox="0 0 24 24"><path d="m7 21-4-4a2 2 0 0 1 0-2.8L13.2 4a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L10 21z"/><path d="M21 21H7"/><path d="m8.5 8.5 7 7"/></svg></span>
+          <span><b>Remove watermark</b><small>Find and remove watermark layers</small></span>
+        </button>
+        <button class="tool sm" data-href="pdf-text-editor.html">
+          <span class="ti" style="background:#1f6feb"><svg viewBox="0 0 24 24"><path d="M3 6V4h12v2M9 4v15M6.5 19h5"/><path d="M18 9v12M16 9h4M16 21h4"/></svg></span>
+          <span><b>Edit text</b><small>Click a line and retype it</small></span>
+        </button>
+        <button class="tool sm" data-href="pdf-a3-to-a4.html">
+          <span class="ti" style="background:#c2410c"><svg viewBox="0 0 24 24"><path d="M2.5 5.5c3-1.3 6.2-1.3 9.5.5v14c-3.3-1.8-6.5-1.8-9.5-.5z"/><path d="M21.5 5.5c-3-1.3-6.2-1.3-9.5.5v14c3.3-1.8 6.5-1.8 9.5-.5z"/></svg></span>
+          <span><b>A3 → A4</b><small>Cut scanned A3 spreads into A4 pages</small></span>
+        </button>
+      </div>
+      <h3>Exam &amp; marking (whole PDF)</h3>
+      <div class="tlist">
+        <button class="tool sm" data-href="pdf-reorganizer.html">
+          <span class="ti" style="background:#1f6feb"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.5"/><rect x="13" y="11" width="8" height="10" rx="1.5"/><path d="M14 4h4a2 2 0 0 1 2 2v2.5"/><path d="m18 7 2 2 2-2"/><path d="M10 20H6a2 2 0 0 1-2-2v-2.5"/><path d="m6 17-2-2-2 2"/></svg></span>
+          <span><b>Answer booklet reorganizer</b><small>Student order → page order, for marking</small></span>
+        </button>
+        <button class="tool sm" data-href="pdf-return-to-students.html">
+          <span class="ti" style="background:#0f7b6c"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14 2 2 4-4"/></svg></span>
+          <span><b>Marked paper returner</b><small>Page order → one file per student</small></span>
         </button>
       </div>
       <a class="alltools" href="./" target="_blank">All tools →</a>
